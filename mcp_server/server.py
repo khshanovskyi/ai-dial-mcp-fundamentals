@@ -1,56 +1,78 @@
+import json
 from pathlib import Path
 
 from mcp.server.fastmcp import FastMCP
 
-from models.user_info import UserSearchRequest, UserCreate, UserUpdate
+from models.user_info import UserCreate, UserUpdate
 from user_client import UserClient
 
-#TODO:
-# 1. Create instance of FastMCP as `mcp` (or another name if you wish) with:
-#       - name is "users-management-mcp-server",
-#       - host is "0.0.0.0",
-#       - port is 8005,
-# 2. Create UserClient
+# 1. Create instance of FastMCP and UserClient
+mcp = FastMCP(
+    name="users-management-mcp-server",
+    host="0.0.0.0",
+    port=8005,
+)
+user_client = UserClient()
 
 
 # ==================== TOOLS ====================
-#TODO:
-# You need to add all the tools here. You will need to create 5 async methods and mark them as @mcp.tool() (if you
-# named FastMCP not as `mcp` then use the name that you have used). All tools return `str`.
-# Don't forget about tool description, it will LLM to identify when some particular tool should be used.
-# https://gofastmcp.com/servers/tools
-# ---
-# Tools:
-# 1. `get_user_by_id`:-
-# 2. `delete_user`:-
-# 3. `search_user`:-
-# 4. `add_user`:-
-# 5. `update_user`:-
+
+@mcp.tool()
+async def get_user_by_id(user_id: int) -> str:
+    """Get a user by their numeric ID. Use when you need to fetch full details of a specific user."""
+    return await user_client.get_user(user_id)
+
+
+@mcp.tool()
+async def delete_user(user_id: int) -> str:
+    """Delete a user by their numeric ID. Use when the user requests to remove a user from the system."""
+    return await user_client.delete_user(user_id)
+
+
+@mcp.tool()
+async def search_user(
+    name: str | None = None,
+    surname: str | None = None,
+    email: str | None = None,
+    gender: str | None = None,
+) -> str:
+    """Search users by name, surname, email, and/or gender. All parameters are optional; use partial matching for name, surname, and email. Gender must be one of: male, female, other, prefer_not_to_say."""
+    return await user_client.search_users(
+        name=name,
+        surname=surname,
+        email=email,
+        gender=gender,
+    )
+
+
+@mcp.tool()
+async def add_user(user_json: str) -> str:
+    """Create a new user. Pass a JSON object with required fields: name, surname, email, about_me. Optional: phone, date_of_birth, address (country, city, street, flat_house), gender, company, salary, credit_card (num, cvv, exp_date)."""
+    data = json.loads(user_json)
+    user_create = UserCreate.model_validate(data)
+    return await user_client.add_user(user_create)
+
+
+@mcp.tool()
+async def update_user(user_id: int, user_json: str) -> str:
+    """Update an existing user by ID. Pass a JSON object with any fields to update: name, surname, email, phone, date_of_birth, address, gender, company, salary, credit_card."""
+    data = json.loads(user_json)
+    user_update = UserUpdate.model_validate(data)
+    return await user_client.update_user(user_id, user_update)
+
 
 # ==================== MCP RESOURCES ====================
 
-#TODO:
-# Provides screenshot with Swagger endpoints of User Service. We need for the case to show you that MCP servers can
-# provide some static resources.
-# https://gofastmcp.com/servers/resources
-# ---
-# 1. Create async method `get_flow_diagram` that returns bytes and mark as `@mcp.resource` with:
-#   - uri = "users-management://flow-diagram"
-#   - mime_type="image/png"
-# 2. You need to get `flow.png` picture from `mcp_server` folder and return it as bytes.
-# 3. Don't forget to provide resource description
+@mcp.resource("users-management://flow-diagram", mime_type="image/png")
+async def get_flow_diagram() -> bytes:
+    """Screenshot of Swagger endpoints for the User Service (flow diagram)."""
+    flow_path = Path(__file__).parent / "flow.png"
+    return flow_path.read_bytes()
 
 
 # ==================== MCP PROMPTS ====================
 
-#TODO:
-# Provides static prompts that can be used by Clients
-# https://gofastmcp.com/servers/prompts
-# ---
-# Prompts are prepared, you need just properly return them and provide descriptions of them"
-
-# Helps users formulate effective search queries
-"""
+SEARCH_GUIDANCE_PROMPT = """
 You are helping users search through a dynamic user database. The database contains 
 realistic synthetic user profiles with the following searchable fields:
 
@@ -100,9 +122,7 @@ When helping users search, suggest multiple search strategies and explain
 why certain approaches might be more effective for their goals.
 """
 
-
-# Guides creation of realistic user profiles
-"""
+CREATE_PROFILE_PROMPT = """
 You are helping create realistic user profiles for the system. Follow these guidelines 
 to ensure data consistency and realism.
 
@@ -174,7 +194,17 @@ When creating profiles, aim for diversity in:
 """
 
 
+@mcp.prompt()
+def search_guidance() -> str:
+    """Helps users formulate effective search queries for the user database."""
+    return SEARCH_GUIDANCE_PROMPT
+
+
+@mcp.prompt()
+def create_profile_guidance() -> str:
+    """Guides creation of realistic user profiles with required and optional fields."""
+    return CREATE_PROFILE_PROMPT
+
+
 if __name__ == "__main__":
-    #TODO:
-    # Run server with `transport="streamable-http"`
-    raise NotImplementedError()
+    mcp.run(transport="streamable-http")
