@@ -1,3 +1,5 @@
+[![MseeP.ai Security Assessment Badge](https://mseep.net/pr/khshanovskyi-ai-dial-mcp-fundamentals-badge.png)](https://mseep.ai/app/khshanovskyi-ai-dial-mcp-fundamentals)
+
 # Framework-based MCP (Server & Client)
 Python implementation for building Users Management Agent with MCP tools and MCP server
 
